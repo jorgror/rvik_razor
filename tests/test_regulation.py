@@ -331,9 +331,11 @@ class TestHorizonRegulationDecisions:
             voltage=1000,
         )
 
+        # At 1 kW per ampere for the last 7.5 minutes, 32 A ends the hour at
+        # 3.0 + (8 - 16 + 32) * 0.125 = 6.0 kWh, above the 16 A fallback max.
         decision = decide(
             [load],
-            current_hour_kwh=4.0,
+            current_hour_kwh=3.0,
             house_power_kw=8.0,
             set_point_kwh=6.0,
             remaining_seconds=450.0,

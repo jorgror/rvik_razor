@@ -838,6 +838,20 @@ def _ampere_in_range(state: Any, ampere: float) -> bool:
     return minimum <= ampere <= maximum
 
 
+def _charger_unreachable(load: Load) -> bool:
+    """Whether the charger's integration is down rather than just unplugged.
+
+    The charger switch goes unavailable whenever no vehicle is plugged in, but
+    its power sensor keeps reporting. When both are unavailable, nothing about
+    the charger is known, and a vehicle may still be charging.
+    """
+    return (
+        load.current_switch_state is None
+        and load.power_sensor_entity_id is not None
+        and load.current_power_kw is None
+    )
+
+
 def _session_power_per_ampere(session: VehicleTrimSession) -> float:
     """kW per ampere measured this charging stretch, else in the last one."""
     return session.power_per_ampere or session.previous_power_per_ampere
@@ -1552,12 +1566,34 @@ class RvikRazorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 session = self._trim_sessions[load.name]
 
             # The charger switch is unavailable while no vehicle is plugged in.
+            # When the charger's power sensor is gone too, its integration is
+            # down and the vehicle may still be charging: hold its current
+            # rather than raise it to the maximum as for an unplug.
             if load.current_switch_state is None:
+                if _charger_unreachable(load):
+                    if session.ampere_entity_id is not None and not session.blind:
+                        _LOGGER.warning(
+                            "%s: charger switch %s and power sensor %s are "
+                            "unavailable; holding %s at %.0fA until they return",
+                            load.name,
+                            load.switch_entity_id,
+                            load.power_sensor_entity_id,
+                            session.ampere_entity_id,
+                            session.ampere,
+                        )
+                    session.blind = True
+                    session.unplugged_cycles = 0
+                    session.status = "Charger unavailable; holding vehicle current"
+                    continue
                 session.unplugged_cycles += 1
                 if session.unplugged_cycles >= 2:
                     await self._async_end_trim_session(load, session)
                 continue
             session.unplugged_cycles = 0
+            if session.blind:
+                session.blind = False
+                session.status = ""
+                _LOGGER.info("%s: charger is available again", load.name)
 
             charging = (load.current_power_kw or 0.0) >= TRIM_CHARGING_THRESHOLD_KW
             if not charging:
