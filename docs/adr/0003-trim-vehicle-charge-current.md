@@ -32,6 +32,8 @@ Before 1.3.6 the refresh came as soon as the charger drew 1 kW. On 27 Oct 2026 t
 
 A vehicle is unplugged when the charger switch is unavailable for two control cycles. The Zaptec integration reported nothing for 10 minutes on 27 Oct 2026, and a replug in that time never showed as an unplug. RVik Razor therefore also watches the energy sensors on the charger switch's device. The charger's session energy starts again at a new plug-in, so a drop to under half, by at least 0.5 kWh, ends the session as a replug. A lifetime energy meter never drops, and the Zaptec corrects its session energy down by 0.1–0.5 kWh when charging resumes, which is too little to count. After a replug a lowered current is not set back to 16 A, since the vehicle may already be charging again.
 
+The switch is unavailable on its own only while no vehicle is plugged in; the charger's power sensor keeps reporting. On 12 Dec 2026 the Home Assistant 2026.12 update left the Zaptec integration unable to load, so every charger entity went unavailable while the Model Y charged. RVik Razor took that for an unplug and set the car from 6 A back to 16 A, and it could neither see nor cut the 4.2 kW it drew for the rest of the hour. Since 1.3.7, a charger whose switch and power sensor are both unavailable is treated as unreachable: the session and the vehicle's current are held, with no command, until the charger reports again. A load without a power sensor keeps the old rule.
+
 **Consequences**
 
 - Polling must be disabled on the vehicle integration. Its 10-minute polling of two vehicles costs more than the monthly credit.

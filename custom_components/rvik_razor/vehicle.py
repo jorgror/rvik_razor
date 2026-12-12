@@ -50,6 +50,7 @@ class VehicleTrimSession:
     failed: bool = False  # Give up on amp trim until the vehicle is unplugged
     lowered: bool = False  # Current was lowered; restore it when unplugged
     unplugged_cycles: int = 0
+    blind: bool = False  # Charger integration down; current held until it returns
     verify_after: float | None = None
     verify_max_power_kw: float = 0.0
     status: str = ""
@@ -72,7 +73,12 @@ class VehicleTrimSession:
         return cls(**{key: value for key, value in data.items() if key in known})
 
 
-SESSION_TRANSIENT_FIELDS = ("charging_since", "settle_until", "unplugged_cycles")
+SESSION_TRANSIENT_FIELDS = (
+    "charging_since",
+    "settle_until",
+    "unplugged_cycles",
+    "blind",
+)
 
 
 @dataclass

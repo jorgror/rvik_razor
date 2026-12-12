@@ -158,6 +158,7 @@ Vehicle commands are billed by Tesla's Fleet API, so:
 - If the charger does not follow a lowered current within 2 minutes, RVik Razor assumes the wrong vehicle and keeps on/off control until it is unplugged.
 - A replug between two reports of the charger is noticed from the charger's session energy starting again, using any energy sensor on the charger switch's device. RVik Razor then looks for the vehicle again.
 - A lowered current is set back to 16 A when the vehicle is unplugged, since vehicles remember their current per location.
+- If the charger's switch and power sensor are both unavailable, the charger integration is down rather than the vehicle unplugged. RVik Razor then holds the vehicle's current until the charger reports again.
 
 The projected sensor shows the status in `vehicle_trim` and the number of commands sent today in `vehicle_commands_today`.
    - Control pauses for the cycle when house power is unavailable

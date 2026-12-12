@@ -700,6 +700,58 @@ class TestTrimSession:
         ]
         assert coordinator._trim_sessions["EV"].ampere_entity_id is None
 
+    def test_unplug_with_power_sensor_reading_restores_current(self, coordinator):
+        load = coordinator.loads[0]
+        load.power_sensor_entity_id = "sensor.charger_power"
+        run(coordinator._async_update_vehicle_trim(1000.0))
+        run(coordinator._async_set_vehicle_ampere(load, 8))
+        coordinator.hass.calls.clear()
+        # Unplugged: only the switch goes unavailable; the power sensor reads 0.
+        load.current_switch_state = None
+        load.current_power_kw = 0.0
+
+        run(coordinator._async_update_vehicle_trim(1030.0))
+        run(coordinator._async_update_vehicle_trim(1060.0))
+
+        assert coordinator.hass.calls == [
+            ("number", "set_value", {"entity_id": CAR_A, "value": 16})
+        ]
+
+    def test_charger_integration_down_holds_current(self, coordinator):
+        load = coordinator.loads[0]
+        load.power_sensor_entity_id = "sensor.charger_power"
+        run(coordinator._async_update_vehicle_trim(1000.0))
+        run(coordinator._async_set_vehicle_ampere(load, 8))
+        coordinator.hass.calls.clear()
+        # The charger integration failed: switch and power sensor both vanish.
+        load.current_switch_state = None
+        load.current_power_kw = None
+
+        for now in (1030.0, 1060.0, 1090.0, 1500.0):
+            run(coordinator._async_update_vehicle_trim(now))
+
+        assert coordinator.hass.calls == []
+        session = coordinator._trim_sessions["EV"]
+        assert session.ampere_entity_id == CAR_A
+        assert session.ampere == 8
+
+    def test_trim_resumes_when_the_charger_comes_back(self, coordinator):
+        load = coordinator.loads[0]
+        load.power_sensor_entity_id = "sensor.charger_power"
+        run(coordinator._async_update_vehicle_trim(1000.0))
+        run(coordinator._async_set_vehicle_ampere(load, 8))
+        load.current_switch_state = None
+        load.current_power_kw = None
+        run(coordinator._async_update_vehicle_trim(1030.0))
+        run(coordinator._async_update_vehicle_trim(1060.0))
+
+        load.current_switch_state = "on"
+        load.current_power_kw = 3.2
+        run(coordinator._async_update_vehicle_trim(1090.0))
+
+        assert coordinator._trim_sessions["EV"].ampere_entity_id == CAR_A
+        assert load.vehicle_ampere == 8
+
 
 class TestSteadyBinding:
     """Test that the vehicle is looked for once the charger's power has settled."""
